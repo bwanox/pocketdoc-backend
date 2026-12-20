@@ -1,0 +1,25 @@
+name: Outbib Kubernetes CI/CD prototype (one service)
+
+on:
+  push:
+    branches: [main, outbib-k8s-ci-prototype]
+  workflow_dispatch:
+
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shell syntax
+        run: bash -n scripts/k8s-prototype-ci.sh k8s/prototype/prototype-lib.sh k8s/prototype/tests/prototype-lib.test.sh
+      - name: smoke test syntax
+        run: node --check k8s/prototype/smoke-test.cjs
+      - name: prototype helper tests
+        run: bash k8s/prototype/tests/prototype-lib.test.sh
+      - name: render kustomize if installed
+        run: |
+          if command -v kustomize >/dev/null 2>&1; then kubectl kustomize k8s/prototype >/dev/null; else echo "kustomize not installed; skipped"; fi
+      - name: build users image from source/lockfile
+        run: docker build -f k8s/prototype/users-service.Dockerfile -t outbib-users-proto:ci .
+      - name: inspect built image imports
+        run: docker run --rm --entrypoint node outbib-users-proto:ci -e "require('./dist/app.module'); console.log('app module OK'); require('@outbib/contracts'); console.log('contracts OK')"

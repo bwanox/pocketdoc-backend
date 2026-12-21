@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: outbib-demo-postgres-init
+data:
+  # Runs once, only when the PostgreSQL data directory is first initialized.
+  # Each service keeps its own database because their Prisma schemas conflict
+  # (e.g. auth User vs users UserProfile).
+  001-create-demo-dbs.sql: |
+    SELECT 'CREATE DATABASE outbib_auth' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_auth')\gexec
+    SELECT 'CREATE DATABASE outbib_users' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_users')\gexec
+    SELECT 'CREATE DATABASE outbib_reminders' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_reminders')\gexec
+    SELECT 'CREATE DATABASE outbib_doctors' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_doctors')\gexec
+    SELECT 'CREATE DATABASE outbib_pharmacies' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_pharmacies')\gexec

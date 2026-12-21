@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: outbib-minimal-config
+  namespace: __NAMESPACE__
+data:
+  NODE_ENV: "production"
+  # No NATS in this slice. Auth event publishing and the users projection are
+  # disabled; the users profile is created by PATCH. See README scope table.
+  NATS_DISABLED: "true"

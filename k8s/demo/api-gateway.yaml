@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api-gateway
+          image: outbib-demo-api-gateway:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: outbib-demo-config
+          env:
+            - name: PORT
+              value: "3000"
+            - name: AUTH_URL
+              value: "http://auth-service:3000"
+            - name: USERS_URL
+              value: "http://users-service:3000"
+            - name: DOCTORS_URL
+              value: "http://doctors-service:3000"
+            - name: PHARMACIES_URL
+              value: "http://pharmacies-service:3000"
+            - name: REMINDERS_URL
+              value: "http://reminders-service:3000"
+            # Excluded services: fail closed on the pod's own loopback rather
+            # than leave a dangling in-cluster URL or pull an external image.
+            - name: AI_URL
+              value: "http://127.0.0.1:1"
+            - name: EMERGENCIES_URL
+              value: "http://127.0.0.1:1"
+            - name: AI_PROXY_TIMEOUT_MS
+              value: "1000"
+            - name: AI_PROXY_RETRIES
+              value: "0"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: ClusterIP

@@ -1,0 +1,95 @@
+{
+  "namespace": "outbib-demo",
+  "secretName": "outbib-demo-secrets",
+  "gatewayOrigin": "http://127.0.0.1:18090",
+  "closedLoopbackUrl": "http://127.0.0.1:1",
+  "included": {
+    "api-gateway": {
+      "kind": "app",
+      "source": "apps/api-gateway",
+      "containerPort": 3000,
+      "servicePort": 80,
+      "healthPath": "/health",
+      "initWaits": [],
+      "routesTo": [
+        "auth-service",
+        "users-service",
+        "doctors-service",
+        "pharmacies-service",
+        "reminders-service"
+      ]
+    },
+    "auth-service": {
+      "kind": "app",
+      "source": "apps/auth-service",
+      "containerPort": 3000,
+      "servicePort": 3000,
+      "healthPath": "/health",
+      "initWaits": ["postgres", "nats"],
+      "routesTo": []
+    },
+    "users-service": {
+      "kind": "app",
+      "source": "apps/users-service",
+      "containerPort": 3000,
+      "servicePort": 3000,
+      "healthPath": "/health",
+      "initWaits": ["postgres", "nats"],
+      "routesTo": []
+    },
+    "doctors-service": {
+      "kind": "app",
+      "source": "apps/doctors-service",
+      "containerPort": 3000,
+      "servicePort": 3000,
+      "healthPath": "/health",
+      "initWaits": ["postgres"],
+      "routesTo": []
+    },
+    "pharmacies-service": {
+      "kind": "app",
+      "source": "apps/pharmacies-service",
+      "containerPort": 3000,
+      "servicePort": 3000,
+      "healthPath": "/health",
+      "initWaits": ["postgres", "redis"],
+      "routesTo": []
+    },
+    "reminders-service": {
+      "kind": "app",
+      "source": "apps/reminders-service",
+      "containerPort": 3000,
+      "servicePort": 3000,
+      "healthPath": "/health",
+      "initWaits": ["postgres", "redis"],
+      "routesTo": []
+    },
+    "postgres": {
+      "kind": "infra",
+      "image": "postgres:15",
+      "containerPort": 5432,
+      "servicePort": 5432
+    },
+    "redis": {
+      "kind": "infra",
+      "image": "redis:7-alpine",
+      "containerPort": 6379,
+      "servicePort": 6379
+    },
+    "nats": {
+      "kind": "infra",
+      "image": "nats:2.10-alpine",
+      "containerPort": 4222,
+      "servicePort": 4222
+    }
+  },
+  "excluded": {
+    "ai-service": "Calls the external OpenRouter provider and keeps chat history; this demo configures no offline synthetic model, and its database is therefore excluded too.",
+    "emergencies-service": "Binds 127.0.0.1 inside the pod (so its Service cannot reach it), exposes no /health endpoint for probes, and its image recipe never generates the Prisma client. Its database is excluded too.",
+    "frontend": "Lives in the separate outbib-frontend repository; it is not in this repository.",
+    "ingress": "This demo must not be publicly exposed. Access is ClusterIP plus an operator-run loopback port-forward.",
+    "hpa-pdb": "One replica per workload: an HPA has nothing to scale and a minAvailable=1 PDB would block voluntary node drains.",
+    "external-providers": "Google Maps and OpenRouter credentials are deliberately absent; the NetworkPolicy also denies non-cluster egress.",
+    "patient-data": "No real or patient data is used anywhere in this demo; all records are synthetic."
+  }
+}

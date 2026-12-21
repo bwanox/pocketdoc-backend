@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: outbib-demo-config
+data:
+  NODE_ENV: "production"
+  NATS_URL: "nats://nats:4222"
+  REDIS_URL: "redis://redis:6379"
+  # Must match the documented gateway port-forward origin; see README.
+  CORS_ORIGIN: "http://127.0.0.1:18090"
+  # Never mutate discovery data in this demo, and never call external maps.
+  DOCTORS_READ_ONLY: "true"
+  SYNC_CONCURRENCY: "1"
+  # Reminder rows are still created/listed; only due-event delivery is off.
+  SCHEDULER_DISABLED: "true"

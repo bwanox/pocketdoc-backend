@@ -1,0 +1,49 @@
+name: Outbib Kubernetes demo (static validation)
+
+on:
+  push:
+    paths:
+      - "k8s/demo/**"
+      - "k8s/minimal-slice/**"
+      - "apps/**"
+      - "packages/contracts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".dockerignore"
+      - "scripts/demo-validate.sh"
+      - "scripts/demo-images.sh"
+      - "scripts/minimal-slice-ci.sh"
+      - "scripts/minimal-slice-validate.sh"
+      - ".github/workflows/outbib-demo-validate.yml"
+  pull_request:
+    paths:
+      - "k8s/demo/**"
+      - "k8s/minimal-slice/**"
+      - "apps/**"
+      - "packages/contracts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".dockerignore"
+      - "scripts/demo-validate.sh"
+      - "scripts/demo-images.sh"
+      - "scripts/minimal-slice-ci.sh"
+      - "scripts/minimal-slice-validate.sh"
+      - ".github/workflows/outbib-demo-validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.0
+      # Renders and inspects only: no Docker build, no cluster, no deploy, no push.
+      - name: Validate demo manifests
+        run: scripts/demo-validate.sh
+      - name: Validate minimal slice
+        run: scripts/minimal-slice-validate.sh

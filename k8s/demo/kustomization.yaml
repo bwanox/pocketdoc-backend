@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Isolated demo namespace. Never `outbib` or `outbib-users-k8s-prototype`.
+namespace: outbib-demo
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres-init.yaml
+  - networkpolicy.yaml
+  - postgres.yaml
+  - redis.yaml
+  - nats.yaml
+  - auth-service.yaml
+  - users-service.yaml
+  - doctors-service.yaml
+  - pharmacies-service.yaml
+  - reminders-service.yaml
+  - api-gateway.yaml

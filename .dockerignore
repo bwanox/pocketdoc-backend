@@ -8,3 +8,15 @@ Dockerfile
 docker-compose.yml
 npm-debug.log
 **/npm-debug.log
+# Never send local env files or credentials into any build context
+.env
+.env.*
+**/.env
+**/.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*
+secrets*

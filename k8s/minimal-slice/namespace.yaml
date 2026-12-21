@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: outbib-minimal-slice
+    outbib.dev/managed-by: outbib-minimal-slice
+    outbib.dev/run-id: __RUN_ID__
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: outbib-minimal-postgres-init
+  namespace: __NAMESPACE__
+data:
+  001-create-dbs.sql: |
+    SELECT 'CREATE DATABASE outbib_auth' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_auth')\gexec
+    SELECT 'CREATE DATABASE outbib_users' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'outbib_users')\gexec

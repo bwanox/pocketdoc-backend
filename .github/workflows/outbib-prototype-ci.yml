@@ -96,8 +96,6 @@ jobs:
           } > "$OWNERSHIP"
           chmod 400 "$OWNERSHIP"
 
-          docker pull "$PG_IMAGE"
-          kind load docker-image outbib-users-proto:ci --name "$KIND_CLUSTER"
-          kind load docker-image "$PG_IMAGE" --name "$KIND_CLUSTER"
+          docker save outbib-users-proto:ci | docker exec -i "${KIND_CLUSTER}-control-plane" ctr -n=k8s.io images import --snapshotter=overlayfs -
 
           scripts/k8s-kind-cd-live.sh --ownership "$OWNERSHIP" --image outbib-users-proto:ci

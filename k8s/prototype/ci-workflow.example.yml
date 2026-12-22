@@ -1,0 +1,23 @@
+# HONEST STATUS: this workflow is NOT installed and is NOT triggered
+# automatically. It is an example definition only. Nothing in this repository
+# pushes, deploys or posts anywhere.
+name: outbib-users-prototype-example
+on:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run the isolated live prototype (requires a self-hosted runner)
+        type: boolean
+        default: false
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - run: bash k8s/prototype/tests/prototype-lib.test.sh
+      - run: scripts/k8s-prototype-ci.sh --dry-run
+  live-prototype:
+    if: ${{ inputs.live }}
+    runs-on: self-hosted
+    environment: local-prototype
+    steps:
+      - run: scripts/k8s-prototype-ci.sh --live --confirm-synthetic

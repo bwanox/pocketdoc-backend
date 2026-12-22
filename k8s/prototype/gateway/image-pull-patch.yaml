@@ -1,0 +1,4 @@
+# Neutralized legacy prototype file.
+# No credentials or service configuration are stored here.
+# The supported users-service prototype is ../users-service.yaml and
+# scripts/k8s-prototype-ci.sh generates secrets at runtime.

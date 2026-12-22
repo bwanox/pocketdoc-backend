@@ -1,14 +1,21 @@
 // Synthetic smoke test for the users-service Kubernetes prototype.
-// Requires BASE_URL, JWT_SECRET and BACKEND_ROOT in the environment.
+// Requires BASE_URL and JWT_SECRET in the environment.
 const assert = require('node:assert/strict');
-const jwt = require(`${process.env.BACKEND_ROOT}/node_modules/jsonwebtoken`);
+const crypto = require('node:crypto');
 
 const base = process.env.BASE_URL;
-if (!base || !process.env.JWT_SECRET || !process.env.BACKEND_ROOT) {
-  throw new Error('BASE_URL, JWT_SECRET and BACKEND_ROOT are required');
+if (!base || !process.env.JWT_SECRET) {
+  throw new Error('BASE_URL and JWT_SECRET are required');
 }
 
-const token = jwt.sign({ sub: 'synthetic-proto-user', email: 'synthetic@example.test' }, process.env.JWT_SECRET);
+function signHs256(payload, secret) {
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = `${part({ alg: 'HS256', typ: 'JWT' })}.${part(payload)}`;
+  const signature = crypto.createHmac('sha256', secret).update(unsigned).digest('base64url');
+  return `${unsigned}.${signature}`;
+}
+
+const token = signHs256({ sub: 'synthetic-proto-user', email: 'synthetic@example.test' }, process.env.JWT_SECRET);
 const auth = { Authorization: `Bearer ${token}` };
 
 async function request(path, options = {}) {

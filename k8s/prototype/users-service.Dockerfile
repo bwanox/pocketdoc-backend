@@ -25,6 +25,8 @@ COPY --from=build /repo/node_modules ./node_modules
 # Prisma generates into the app-level node_modules because of the schema output path.
 COPY --from=build /repo/apps/users-service/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /repo/apps/users-service/dist ./dist
+# Schema and migrations for the in-cluster `prisma migrate deploy` Job.
+COPY --from=build /repo/apps/users-service/prisma ./apps/users-service/prisma
 COPY --from=build /repo/apps/users-service/package.json ./package.json
 USER node
 EXPOSE 3000

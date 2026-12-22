@@ -5,15 +5,26 @@ on:
     branches: [main, outbib-k8s-ci-prototype]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  PG_IMAGE: postgres:16-alpine
+
 jobs:
   prototype:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: shell syntax
-        run: bash -n scripts/k8s-prototype-ci.sh k8s/prototype/prototype-lib.sh k8s/prototype/tests/prototype-lib.test.sh
+        run: bash -n scripts/k8s-prototype-ci.sh scripts/k8s-kind-cd-demo.sh scripts/k8s-kind-cd-live.sh k8s/prototype/cd-manifests.sh k8s/prototype/cd-ownership-lib.sh k8s/prototype/prototype-lib.sh k8s/prototype/tests/prototype-lib.test.sh k8s/prototype/tests/cd-ownership-lib.test.sh
       - name: smoke test syntax
         run: node --check k8s/prototype/smoke-test.cjs
+      - name: CD demo offline validation
+        run: scripts/k8s-kind-cd-demo.sh --dry-run
+      - name: CD ownership proof tests
+        run: bash k8s/prototype/tests/cd-ownership-lib.test.sh
       - name: prototype helper tests
         run: bash k8s/prototype/tests/prototype-lib.test.sh
       - name: render kustomize if installed
@@ -23,3 +34,70 @@ jobs:
         run: docker build -f k8s/prototype/users-service.Dockerfile -t outbib-users-proto:ci .
       - name: inspect built image imports
         run: docker run --rm --entrypoint node outbib-users-proto:ci -e "require('./dist/app.module'); console.log('app module OK'); require('@outbib/contracts'); console.log('contracts OK')"
+      - name: Kind CD demonstration (prototype branch only)
+        if: github.ref == 'refs/heads/outbib-k8s-ci-prototype'
+        env:
+          KIND_CLUSTER: outbib-cd-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.run_number }}
+        run: |
+          set -euo pipefail
+
+          if ! command -v kind >/dev/null 2>&1; then
+            curl -fsSLo "$RUNNER_TEMP/kind-linux-amd64" "https://kind.sigs.k8s.io/dl/v0.25.0/kind-linux-amd64"
+            curl -fsSLo "$RUNNER_TEMP/kind-linux-amd64.sha256sum" "https://kind.sigs.k8s.io/dl/v0.25.0/kind-linux-amd64.sha256sum"
+            ( cd "$RUNNER_TEMP" && sha256sum -c kind-linux-amd64.sha256sum )
+            sudo install "$RUNNER_TEMP/kind-linux-amd64" /usr/local/bin/kind
+          fi
+
+          KUBE_DIR="$(mktemp -d "$RUNNER_TEMP/outbib-cd-kube.XXXXXX")"
+          BOOTSTRAP_KUBECONFIG="$KUBE_DIR/bootstrap"
+          FROZEN_KUBECONFIG="$KUBE_DIR/frozen"
+          OWNERSHIP="$RUNNER_TEMP/outbib-cd-ownership"
+          export KUBECONFIG="$BOOTSTRAP_KUBECONFIG"
+
+          CLUSTER_CREATED=0
+          cleanup() {
+            if [ "$CLUSTER_CREATED" = 1 ]; then
+              kind delete cluster --name "$KIND_CLUSTER" >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup EXIT
+
+          kind create cluster --name "$KIND_CLUSTER" --kubeconfig "$BOOTSTRAP_KUBECONFIG" --wait 120s
+          CLUSTER_CREATED=1
+
+          ( umask 077; kubectl --kubeconfig "$BOOTSTRAP_KUBECONFIG" config view --minify --flatten \
+              --context "kind-$KIND_CLUSTER" --raw -o yaml > "$FROZEN_KUBECONFIG" )
+          chmod 400 "$FROZEN_KUBECONFIG"
+
+          SERVER="$(kubectl --kubeconfig "$FROZEN_KUBECONFIG" config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
+          HOSTPORT="${SERVER#https://}"
+          HOST="${HOSTPORT%%:*}"
+          NODE_NAME="$(kubectl --kubeconfig "$FROZEN_KUBECONFIG" get nodes -o jsonpath='{.items[0].metadata.name}')"
+          [ "$(kubectl --kubeconfig "$FROZEN_KUBECONFIG" get nodes -o jsonpath='{.items[*].metadata.name}')" = "$NODE_NAME" ] \
+            || { echo "expected exactly one kind node"; exit 1; }
+          [ "$NODE_NAME" = "${KIND_CLUSTER}-control-plane" ] || { echo "unexpected kind node name: $NODE_NAME"; exit 1; }
+          NODE_UID="$(kubectl --kubeconfig "$FROZEN_KUBECONFIG" get node "$NODE_NAME" -o jsonpath='{.metadata.uid}')"
+          CONTAINER_ID="$(docker inspect -f '{{.Id}}' "${KIND_CLUSTER}-control-plane")"
+          CERT="$(echo | openssl s_client -connect "$HOSTPORT" -servername "$HOST" 2>/dev/null \
+            | openssl x509 -noout -fingerprint -sha256 2>/dev/null \
+            | sed 's/^.*=//' | tr -d ':' | tr 'A-F' 'a-f')"
+          [ -n "$CERT" ] || { echo "could not read the kind API certificate"; exit 1; }
+
+          umask 077
+          {
+            echo "kind_cluster=$KIND_CLUSTER"
+            echo "kubeconfig=$FROZEN_KUBECONFIG"
+            echo "kubeconfig_sha256=$(sha256sum "$FROZEN_KUBECONFIG" | awk '{print $1}')"
+            echo "api_server=$SERVER"
+            echo "api_server_cert_sha256=$CERT"
+            echo "node_container_id=$CONTAINER_ID"
+            echo "node_name=$NODE_NAME"
+            echo "node_uid=$NODE_UID"
+          } > "$OWNERSHIP"
+          chmod 400 "$OWNERSHIP"
+
+          docker pull "$PG_IMAGE"
+          kind load docker-image outbib-users-proto:ci --name "$KIND_CLUSTER"
+          kind load docker-image "$PG_IMAGE" --name "$KIND_CLUSTER"
+
+          scripts/k8s-kind-cd-live.sh --ownership "$OWNERSHIP" --image outbib-users-proto:ci

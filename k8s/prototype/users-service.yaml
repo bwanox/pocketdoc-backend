@@ -28,10 +28,9 @@ spec:
     spec:
       containers:
         - name: users-service
-          image: outbib-users:prototype
-          # Live mode is disabled. If re-enabled, the image must be preloaded
-          # into the verified kind node and referenced by a verified local tag;
-          # Never prevents any registry pull.
+          image: __IMAGE__
+          # The image is built from this checkout and preloaded into the
+          # verified kind node; Never prevents any registry pull.
           imagePullPolicy: Never
           ports:
             - containerPort: 3000
